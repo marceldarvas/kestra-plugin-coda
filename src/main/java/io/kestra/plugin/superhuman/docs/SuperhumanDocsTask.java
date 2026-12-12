@@ -1,10 +1,10 @@
 package io.kestra.plugin.superhuman.docs;
 
-import io.kestra.core.models.annotations.PluginProperty;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.models.tasks.Task;
 import io.kestra.core.runners.RunContext;
 import io.kestra.plugin.superhuman.docs.client.SuperhumanDocsConnection;
+import io.swagger.v3.oas.annotations.Hidden;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
@@ -41,9 +41,11 @@ public abstract class SuperhumanDocsTask extends Task {
 
     @Schema(
         title = "API base URL",
-        description = "Base URL of the Superhuman Docs REST API. Hidden: only tests point it elsewhere."
+        description = "Base URL of the Superhuman Docs REST API. Only tests point it elsewhere."
     )
-    @PluginProperty(hidden = true)
+    // @Hidden, not @PluginProperty(hidden = true): Kestra applies the latter only to fields declared on the
+    // generated class itself, so subclasses such as ListTables would still show this inherited field.
+    @Hidden
     @Builder.Default
     protected Property<String> baseUrl = Property.ofValue(SuperhumanDocsConnection.DEFAULT_BASE_URL);
 
