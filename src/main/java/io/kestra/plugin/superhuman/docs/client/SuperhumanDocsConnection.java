@@ -21,7 +21,7 @@ public class SuperhumanDocsConnection {
      * and Superhuman's help center states that existing endpoints such as https://coda.io/apis/v1/docs
      * continue to work without changes.
      */
-    static final String DEFAULT_BASE_URL = "https://coda.io/apis/v1";
+    public static final String DEFAULT_BASE_URL = "https://coda.io/apis/v1";
     private static final MediaType JSON_MEDIA_TYPE = MediaType.parse("application/json; charset=utf-8");
 
     private final String baseUrl;
@@ -40,10 +40,9 @@ public class SuperhumanDocsConnection {
     }
 
     /**
-     * Creates a connection against a custom base URL. Package-private: only used by tests to point the client
-     * at a mock server.
+     * Creates a connection against a custom base URL, such as a mock server in tests.
      */
-    SuperhumanDocsConnection(String apiToken, Logger logger, String baseUrl) {
+    public SuperhumanDocsConnection(String apiToken, Logger logger, String baseUrl) {
         this.baseUrl = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
         this.logger = logger;
         this.objectMapper = new ObjectMapper()

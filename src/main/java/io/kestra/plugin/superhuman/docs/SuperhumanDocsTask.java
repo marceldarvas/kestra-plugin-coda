@@ -1,5 +1,6 @@
 package io.kestra.plugin.superhuman.docs;
 
+import io.kestra.core.models.annotations.PluginProperty;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.models.tasks.Task;
 import io.kestra.core.runners.RunContext;
@@ -38,6 +39,14 @@ public abstract class SuperhumanDocsTask extends Task {
     @NotNull
     protected Property<String> docId;
 
+    @Schema(
+        title = "API base URL",
+        description = "Base URL of the Superhuman Docs REST API. Hidden: only tests point it elsewhere."
+    )
+    @PluginProperty(hidden = true)
+    @Builder.Default
+    protected Property<String> baseUrl = Property.ofValue(SuperhumanDocsConnection.DEFAULT_BASE_URL);
+
     /**
      * Creates a new Superhuman Docs API connection using the provided credentials.
      *
@@ -48,9 +57,11 @@ public abstract class SuperhumanDocsTask extends Task {
     protected SuperhumanDocsConnection createConnection(RunContext runContext) throws Exception {
         Logger logger = runContext.logger();
         String renderedApiToken = runContext.render(apiToken).as(String.class).orElseThrow();
+        String renderedBaseUrl = runContext.render(baseUrl).as(String.class)
+            .orElse(SuperhumanDocsConnection.DEFAULT_BASE_URL);
 
         logger.debug("Creating Superhuman Docs API connection");
-        return new SuperhumanDocsConnection(renderedApiToken, logger);
+        return new SuperhumanDocsConnection(renderedApiToken, logger, renderedBaseUrl);
     }
 
     /**
