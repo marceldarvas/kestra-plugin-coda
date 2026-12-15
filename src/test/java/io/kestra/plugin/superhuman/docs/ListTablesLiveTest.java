@@ -1,5 +1,5 @@
 // ABOUTME: End-to-end test of ListTables against the real Superhuman Docs API.
-// ABOUTME: Runs only when SUPERHUMAN_DOCS_API_TOKEN and SUPERHUMAN_DOCS_DOC_ID are set in the environment.
+// ABOUTME: Runs only when SUPERHUMAN_DOCS_API_TOKEN and SUPERHUMAN_DOCS_DOC_ID are set; the doc must hold a "Tasks" table.
 package io.kestra.plugin.superhuman.docs;
 
 import io.kestra.core.junit.annotations.KestraTest;
@@ -33,12 +33,21 @@ class ListTablesLiveTest {
 
         ListTables.Output output = task.run(runContextFactory.of(Map.of()));
 
-        assertThat(output.getTables(), notNullValue());
+        // The test doc holds a "Tasks" table, so an empty list means the call or the parse went wrong.
+        assertThat(output.getTables(), not(empty()));
         assertThat(output.getCount(), is(output.getTables().size()));
         for (Table table : output.getTables()) {
             assertThat(table.getId(), not(emptyOrNullString()));
+            assertThat(table.getName(), not(emptyOrNullString()));
             assertThat(table.getType(), is("table"));
             assertThat(table.getTableType(), anyOf(is("table"), is("view"), is("database")));
+            assertThat(table.getParent(), notNullValue());
+            assertThat(table.getParent().getId(), not(emptyOrNullString()));
         }
+        Table tasks = output.getTables().stream()
+            .filter(table -> "Tasks".equals(table.getName()) && "table".equals(table.getTableType()))
+            .findFirst()
+            .orElseThrow(() -> new AssertionError("No table named Tasks in the test doc"));
+        assertThat(tasks.getParent().getName(), not(emptyOrNullString()));
     }
 }
