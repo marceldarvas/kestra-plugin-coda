@@ -37,7 +37,8 @@ class ListTablesLiveTest {
         assertThat(output.getCount(), is(output.getTables().size()));
         for (Table table : output.getTables()) {
             assertThat(table.getId(), not(emptyOrNullString()));
-            assertThat(table.getType(), anyOf(is("table"), is("view")));
+            assertThat(table.getType(), is("table"));
+            assertThat(table.getTableType(), anyOf(is("table"), is("view"), is("database")));
         }
     }
 }

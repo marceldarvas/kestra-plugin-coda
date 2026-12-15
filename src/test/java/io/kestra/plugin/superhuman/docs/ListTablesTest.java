@@ -46,10 +46,40 @@ class ListTablesTest {
             .willReturn(okJson("""
                 {
                   "items": [
-                    {"id": "grid-1", "type": "table", "name": "Tasks"},
-                    {"id": "grid-2", "type": "view", "name": "Open tasks", "parentName": "Tasks"}
+                    {
+                      "id": "grid-1",
+                      "type": "table",
+                      "tableType": "table",
+                      "href": "https://coda.io/apis/v1/docs/doc1/tables/grid-1",
+                      "browserLink": "https://coda.io/d/_ddoc1#Tasks_tugrid-1",
+                      "name": "Tasks",
+                      "parent": {
+                        "id": "canvas-1",
+                        "type": "page",
+                        "href": "https://coda.io/apis/v1/docs/doc1/pages/canvas-1",
+                        "browserLink": "https://coda.io/d/_ddoc1/Projects_sucanvas-1",
+                        "name": "Projects"
+                      }
+                    },
+                    {
+                      "id": "table-2",
+                      "type": "table",
+                      "tableType": "view",
+                      "href": "https://coda.io/apis/v1/docs/doc1/tables/table-2",
+                      "browserLink": "https://coda.io/d/_ddoc1#Open-tasks_tutable-2",
+                      "name": "Open tasks",
+                      "parent": {
+                        "id": "canvas-2",
+                        "type": "page",
+                        "href": "https://coda.io/apis/v1/docs/doc1/pages/canvas-2",
+                        "browserLink": "https://coda.io/d/_ddoc1/Today_sucanvas-2",
+                        "name": "Today"
+                      }
+                    }
                   ],
-                  "nextPageToken": "tok-2"
+                  "href": "https://coda.io/apis/v1/docs/doc1/tables",
+                  "nextPageToken": "tok-2",
+                  "nextPageLink": "https://coda.io/apis/v1/docs/doc1/tables?pageToken=tok-2"
                 }
                 """)));
         RunContext runContext = runContextFactory.of(Map.of());
@@ -59,8 +89,13 @@ class ListTablesTest {
         assertThat(output.getCount(), is(2));
         assertThat(output.getTables().get(0).getId(), is("grid-1"));
         assertThat(output.getTables().get(0).getName(), is("Tasks"));
-        assertThat(output.getTables().get(1).getType(), is("view"));
-        assertThat(output.getTables().get(1).getParentName(), is("Tasks"));
+        assertThat(output.getTables().get(0).getTableType(), is("table"));
+        assertThat(output.getTables().get(0).getParent().getId(), is("canvas-1"));
+        assertThat(output.getTables().get(0).getParent().getName(), is("Projects"));
+        assertThat(output.getTables().get(1).getType(), is("table"));
+        assertThat(output.getTables().get(1).getTableType(), is("view"));
+        assertThat(output.getTables().get(1).getHref(), is("https://coda.io/apis/v1/docs/doc1/tables/table-2"));
+        assertThat(output.getTables().get(1).getParent().getName(), is("Today"));
         assertThat(output.getNextPageToken(), is("tok-2"));
         wireMock.verify(getRequestedFor(urlEqualTo("/apis/v1/docs/doc1/tables"))
             .withHeader("Authorization", equalTo("Bearer test-token")));

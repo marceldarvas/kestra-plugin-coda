@@ -24,10 +24,17 @@ public class Table {
 
     @Schema(
         title = "Table Type",
-        description = "The type of this table (table or view)"
+        description = "The API object type, always table"
     )
     @JsonProperty("type")
     private String type;
+
+    @Schema(
+        title = "Table Kind",
+        description = "Whether this is a table, a view of another table, or a database"
+    )
+    @JsonProperty("tableType")
+    private String tableType;
 
     @Schema(
         title = "Table Name",
@@ -37,18 +44,18 @@ public class Table {
     private String name;
 
     @Schema(
-        title = "Parent Table ID",
-        description = "The ID of the parent table (for views)"
+        title = "Parent Page",
+        description = "The page that contains this table"
     )
     @JsonProperty("parent")
-    private String parent;
+    private PageReference parent;
 
     @Schema(
-        title = "Parent Table Name",
-        description = "The name of the parent table (for views)"
+        title = "API Link",
+        description = "The API URL for this table"
     )
-    @JsonProperty("parentName")
-    private String parentName;
+    @JsonProperty("href")
+    private String href;
 
     @Schema(
         title = "Table URL",

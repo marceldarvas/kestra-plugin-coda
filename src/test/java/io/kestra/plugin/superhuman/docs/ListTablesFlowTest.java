@@ -41,7 +41,14 @@ class ListTablesFlowTest {
     void flowListsTables() throws Exception {
         wireMock.stubFor(get(urlEqualTo("/apis/v1/docs/doc1/tables"))
             .willReturn(okJson("""
-                {"items": [{"id": "grid-1", "type": "table", "name": "Tasks"}]}
+                {"items": [{
+                  "id": "grid-1", "type": "table", "tableType": "table", "name": "Tasks",
+                  "href": "https://coda.io/apis/v1/docs/doc1/tables/grid-1",
+                  "browserLink": "https://coda.io/d/_ddoc1#Tasks_tugrid-1",
+                  "parent": {"id": "canvas-1", "type": "page", "name": "Projects",
+                    "href": "https://coda.io/apis/v1/docs/doc1/pages/canvas-1",
+                    "browserLink": "https://coda.io/d/_ddoc1/Projects_sucanvas-1"}
+                }]}
                 """)));
 
         Execution execution = runnerUtils.runOne(
