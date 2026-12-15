@@ -1,0 +1,13 @@
+id: list-tables
+namespace: io.kestra.plugin.superhuman.docs
+
+inputs:
+  - id: baseUrl
+    type: STRING
+
+tasks:
+  - id: list
+    type: io.kestra.plugin.superhuman.docs.ListTables
+    apiToken: test-token
+    docId: doc1
+    baseUrl: "{{ inputs.baseUrl }}"
