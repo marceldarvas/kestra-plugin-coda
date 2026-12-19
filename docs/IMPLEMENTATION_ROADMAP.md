@@ -5,49 +5,63 @@ This document outlines the recommended approach for implementing Superhuman Docs
 ## Phase 1: Foundation (Core Infrastructure)
 
 ### 1.1 Authentication & Configuration
-- [ ] Create `SuperhumanDocsConnection` class for managing API credentials
-- [ ] Implement secure API token storage using Kestra's secret management
-- [ ] Add connection validation task
-- [ ] Create base HTTP client with proper headers and authentication
+- [x] `SuperhumanDocsConnection` manages API credentials and the HTTP client
+- [x] Tasks read the API token through Kestra secrets (`{{ secret('SUPERHUMAN_DOCS_API_TOKEN') }}`)
+- [ ] Connection-validation task
 
-**Dependencies:**
-- OkHttp or similar HTTP client library
-- Gson or Jackson for JSON serialization
+The HTTP client and Jackson are already on the compile classpath. See [Dependencies](#dependencies).
 
-**Example Structure:**
+**Base class.** This is the shipped `SuperhumanDocsTask`. Copy this shape:
+
 ```java
 @SuperBuilder
+@ToString
+@EqualsAndHashCode
+@Getter
 @NoArgsConstructor
 public abstract class SuperhumanDocsTask extends Task {
     @Schema(title = "Superhuman Docs API Token", description = "Your Superhuman Docs API token")
-    @PluginProperty(dynamic = true)
     @NotNull
-    protected String apiToken;
-    
+    protected Property<String> apiToken;
+
     @Schema(title = "Document ID", description = "The Superhuman Docs document ID")
-    @PluginProperty(dynamic = true)
     @NotNull
-    protected String docId;
-    
-    protected OkHttpClient buildClient() {
-        return new OkHttpClient.Builder()
-            .addInterceptor(new AuthInterceptor(apiToken))
-            .build();
+    protected Property<String> docId;
+
+    @Schema(title = "API base URL", description = "Base URL of the Superhuman Docs REST API. Only tests point it elsewhere.")
+    // @Hidden, not @PluginProperty(hidden = true): Kestra applies the latter only to fields declared on the
+    // generated class itself, so subclasses such as ListTables would still show this inherited field.
+    @Hidden
+    @Builder.Default
+    protected Property<String> baseUrl = Property.ofValue(SuperhumanDocsConnection.DEFAULT_BASE_URL);
+
+    protected SuperhumanDocsConnection createConnection(RunContext runContext) throws Exception {
+        Logger logger = runContext.logger();
+        String renderedApiToken = runContext.render(apiToken).as(String.class).orElseThrow();
+        String renderedBaseUrl = runContext.render(baseUrl).as(String.class)
+            .orElse(SuperhumanDocsConnection.DEFAULT_BASE_URL);
+
+        logger.debug("Creating Superhuman Docs API connection");
+        return new SuperhumanDocsConnection(renderedApiToken, logger, renderedBaseUrl);
+    }
+
+    protected String getDocId(RunContext runContext) throws Exception {
+        return runContext.render(docId).as(String.class).orElseThrow();
     }
 }
 ```
 
 ### 1.2 Common Models & DTOs
-- [ ] Create response models (Table, Column, Row, etc.)
-- [ ] Create request models (InsertRowRequest, UpsertRowRequest, etc.)
-- [ ] Implement pagination handling
-- [ ] Add error handling and exception classes
+- [x] Response models: `Table`, `Column`, `Row`, `RowCell`, `RowReference`, `PageReference`, `PagedResponse`
+- [x] Request models: `InsertRowsRequest`, `UpdateRowRequest`
+- [ ] Follow pagination (`ListTables` returns `nextPageToken` for the first page and does not request the next page)
+- [x] Exception classes: `SuperhumanDocsException` and the auth, rate-limit, and not-found subclasses
 
 **Key Models:**
 - `Table`
 - `Column`
 - `Row`
-- `Cell`
+- `RowCell`
 - `PagedResponse<T>`
 
 ---
@@ -55,38 +69,14 @@ public abstract class SuperhumanDocsTask extends Task {
 ## Phase 2: Read Operations (Discovery & Retrieval)
 
 ### 2.1 Table Operations
-- [ ] `ListTables` - List all tables in a document
-  - Input: docId
-  - Output: List of tables with metadata
-- [ ] `GetTable` - Get details of a specific table
-  - Input: docId, tableId
-  - Output: Table metadata
-
-**Task Example:**
-```java
-@Schema(title = "List Tables", description = "List all tables in a Superhuman Docs document")
-@Plugin(examples = {
-    @Example(
-        title = "List all tables in a document",
-        code = {
-            "apiToken: \"{{ secret('SUPERHUMAN_DOCS_API_TOKEN') }}\"",
-            "docId: \"abc123\""
-        }
-    )
-})
-public class ListTables extends SuperhumanDocsTask implements RunnableTask<ListTables.Output> {
-    @Override
-    public Output run(RunContext runContext) throws Exception {
-        // Implementation
-    }
-    
-    @Builder
-    @Getter
-    public static class Output implements io.kestra.core.models.tasks.Output {
-        private List<Table> tables;
-    }
-}
-```
+- [x] `ListTables` — list tables in a document (first page, plus `nextPageToken`)
+  - Input: `docId` and `apiToken`, both on `SuperhumanDocsTask`
+  - Output: `count`, `tables`, `nextPageToken`
+  - Implementation: `src/main/java/io/kestra/plugin/superhuman/docs/ListTables.java`
+- [ ] `GetTable` — get one table
+  - Input: `docId`, `tableId`
+  - Output: a Kestra `Output` holding one `Table`
+  - Walkthrough: [Getting Started](./GETTING_STARTED.md) step 6
 
 ### 2.2 Column Operations
 - [ ] `ListColumns` - List all columns in a table
@@ -172,32 +162,11 @@ public class InsertRow extends SuperhumanDocsTask implements RunnableTask<Insert
 ## Phase 4: Automation & Webhooks
 
 ### 4.1 Webhook Trigger
-- [ ] `TriggerWebhook` - Trigger a Superhuman Docs automation via webhook
-  - Input: webhookUrl, payload (JSON object)
-  - Output: Success confirmation and response
+- [ ] `TriggerWebhook` — trigger a Superhuman Docs automation via webhook
+  - Input: webhook URL, payload
+  - Output: success confirmation and response
 
-**Task Example:**
-```java
-@Schema(title = "Trigger Webhook", description = "Trigger a Superhuman Docs automation via webhook")
-public class TriggerWebhook extends Task implements RunnableTask<TriggerWebhook.Output> {
-    @Schema(title = "Webhook URL")
-    @NotNull
-    private Property<String> webhookUrl;
-    
-    @Schema(title = "API Token")
-    @NotNull
-    private Property<String> apiToken;
-    
-    @Schema(title = "Payload")
-    @NotNull
-    private Property<Map<String, Object>> payload;
-    
-    @Override
-    public Output run(RunContext runContext) throws Exception {
-        // POST to webhook URL with payload
-    }
-}
-```
+This task is not designed yet. Do not extend `Task` and redeclare `apiToken`. Do not send the docs API token to a caller-supplied URL through `SuperhumanDocsConnection`: an endpoint that starts with `http` is used as-is, and the connection adds the bearer token to every request.
 
 ### 4.2 Webhook Receiver (Optional)
 - [ ] Create Kestra trigger that listens for Superhuman Docs webhooks
@@ -312,48 +281,37 @@ Each task should include:
 
 ## Dependencies
 
-### Required Libraries
-```gradle
-dependencies {
-    // HTTP Client
-    implementation 'com.squareup.okhttp3:okhttp:4.12.0'
-    
-    // JSON Serialization
-    implementation 'com.google.code.gson:gson:2.10.1'
-    // OR
-    implementation 'com.fasterxml.jackson.core:jackson-databind:2.16.0'
-    
-    // Validation
-    implementation 'jakarta.validation:jakarta.validation-api:3.0.2'
-    
-    // Logging (already in Kestra)
-    // SLF4J is provided by Kestra
-    
-    // Testing
-    testImplementation 'org.mockito:mockito-core:5.8.0'
-    testImplementation 'com.squareup.okhttp3:mockwebserver:4.12.0'
-}
-```
+These are already declared in `build.gradle`. Do not add a second HTTP or JSON stack. Tasks call `SuperhumanDocsConnection`; they do not construct a client.
+
+- HTTP client: `com.squareup.okhttp3:okhttp:5.3.2`
+- JSON: `com.fasterxml.jackson.core:jackson-databind:2.21.0` and `jackson-annotations:2.21.0`
+- Validation: `jakarta.validation:jakarta.validation-api:3.1.1`
+- Tests: `org.wiremock:wiremock-jetty12` (version from the Kestra platform BOM) and `org.mockito:mockito-core:5.23.0`
+
+SLF4J comes from Kestra.
 
 ---
 
 ## Implementation Checklist
 
 ### Phase 1: Foundation
-- [ ] Set up project structure
-- [ ] Add dependencies
-- [ ] Create base classes and interfaces
-- [ ] Implement authentication
-- [ ] Create common models
-- [ ] Set up logging
+- [x] Set up project structure
+- [x] Add dependencies
+- [x] Create base classes and interfaces
+- [x] Implement authentication
+- [x] Create common models
+- [x] Set up logging
+- [ ] Connection-validation task
+- [ ] Follow pagination past the first page
 
 ### Phase 2: Read Operations
-- [ ] Implement ListTables
+- [x] Implement ListTables (first page and `nextPageToken`)
+- [ ] Implement GetTable
 - [ ] Implement ListColumns
 - [ ] Implement ListRows
 - [ ] Add pagination support
-- [ ] Create unit tests
-- [ ] Write documentation
+- [ ] Create unit tests for the remaining read tasks
+- [ ] Write documentation for the remaining read tasks
 
 ### Phase 3: Write Operations
 - [ ] Implement InsertRow/InsertRows

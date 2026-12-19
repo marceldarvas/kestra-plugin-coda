@@ -84,184 +84,168 @@ kestra-plugin-coda/
 │   ├── main/
 │   │   └── java/
 │   │       └── io/kestra/plugin/
-│   │           └── superhuman/docs/    # Your plugin code goes here
-│   │               ├── ListTables.java
-│   │               ├── ListColumns.java
-│   │               ├── InsertRow.java
+│   │           └── superhuman/docs/
+│   │               ├── SuperhumanDocsTask.java  # shipped base class
+│   │               ├── ListTables.java          # shipped
+│   │               ├── GetTable.java            # create this
 │   │               └── ...
 │   └── test/
 │       └── java/
 │           └── io/kestra/plugin/
-│               └── superhuman/docs/    # Your tests go here
+│               └── superhuman/docs/
+│                   ├── ListTablesTest.java  # shipped
+│                   └── GetTableTest.java    # create this
 ├── docs/                              # Documentation (already created)
 ├── build.gradle                       # Build configuration
 └── README.md
 ```
 
-## Step 6: Create Your First Task - ListTables
+## Step 6: Create the Next Task — GetTable
 
-Create a new file: `src/main/java/io/kestra/plugin/superhuman/docs/ListTables.java`
+`ListTables` already ships. It extends `SuperhumanDocsTask`, which owns `apiToken`, `docId`, and the connection. Do not recreate `ListTables`, and do not extend `Task` directly.
+
+Create `src/main/java/io/kestra/plugin/superhuman/docs/GetTable.java`:
 
 ```java
 package io.kestra.plugin.superhuman.docs;
 
+import io.kestra.core.models.annotations.Example;
 import io.kestra.core.models.annotations.Plugin;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.models.tasks.RunnableTask;
-import io.kestra.core.models.tasks.Task;
 import io.kestra.core.runners.RunContext;
+import io.kestra.plugin.superhuman.docs.client.SuperhumanDocsConnection;
+import io.kestra.plugin.superhuman.docs.models.Table;
 import io.swagger.v3.oas.annotations.media.Schema;
-import lombok.*;
+import jakarta.validation.constraints.NotNull;
+import lombok.Builder;
+import lombok.EqualsAndHashCode;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.ToString;
 import lombok.experimental.SuperBuilder;
-import okhttp3.OkHttpClient;
-import okhttp3.Request;
-import okhttp3.Response;
-import org.slf4j.Logger;
 
-import java.util.List;
-
+/**
+ * Fetches one table from a Superhuman Docs document.
+ */
 @SuperBuilder
 @ToString
 @EqualsAndHashCode
 @Getter
 @NoArgsConstructor
 @Schema(
-    title = "List all tables in a Superhuman Docs document",
-    description = "Retrieves a list of all tables in the specified Superhuman Docs document"
+    title = "Get one table in a Superhuman Docs document",
+    description = "Retrieves one table by id from the specified Superhuman Docs document"
 )
 @Plugin(
     examples = {
-        @io.kestra.core.models.annotations.Example(
-            title = "List all tables in a document",
+        @Example(
+            title = "Get a table",
             code = {
                 "apiToken: \"{{ secret('SUPERHUMAN_DOCS_API_TOKEN') }}\"",
-                "docId: \"abc123xyz\""
+                "docId: \"abc123xyz\"",
+                "tableId: \"grid-123\""
             }
         )
     }
 )
-public class ListTables extends Task implements RunnableTask<ListTables.Output> {
-    
+public class GetTable extends SuperhumanDocsTask implements RunnableTask<GetTable.Output> {
+
     @Schema(
-        title = "Superhuman Docs API Token",
-        description = "Your Superhuman Docs API token for authentication"
+        title = "Table ID",
+        description = "The id of the table to retrieve"
     )
-    private Property<String> apiToken;
-    
-    @Schema(
-        title = "Document ID",
-        description = "The Superhuman Docs document ID"
-    )
-    private Property<String> docId;
-    
+    @NotNull
+    private Property<String> tableId;
+
     @Override
     public Output run(RunContext runContext) throws Exception {
-        Logger logger = runContext.logger();
-        
-        // Render properties
-        String token = runContext.render(apiToken).as(String.class).orElseThrow();
-        String doc = runContext.render(docId).as(String.class).orElseThrow();
-        
-        logger.debug("Listing tables for document: {}", doc);
-        
-        // Create HTTP client
-        OkHttpClient client = new OkHttpClient();
-        
-        // Build request
-        String url = "https://coda.io/apis/v1/docs/" + doc + "/tables";
-        Request request = new Request.Builder()
-            .url(url)
-            .addHeader("Authorization", "Bearer " + token)
+        String docId = getDocId(runContext);
+        String renderedTableId = runContext.render(tableId).as(String.class).orElseThrow();
+        SuperhumanDocsConnection connection = createConnection(runContext);
+
+        Table table = connection.get(
+            "docs/" + docId + "/tables/" + renderedTableId,
+            Table.class
+        );
+        runContext.logger().info("Fetched table {} in document {}", renderedTableId, docId);
+
+        return Output.builder()
+            .table(table)
             .build();
-        
-        // Execute request
-        try (Response response = client.newCall(request).execute()) {
-            if (!response.isSuccessful()) {
-                throw new Exception("Failed to list tables: " + response.code() + " - " + response.message());
-            }
-            
-            String responseBody = response.body().string();
-            logger.info("Successfully retrieved tables");
-            
-            return Output.builder()
-                .tablesJson(responseBody)
-                .build();
-        }
     }
-    
+
     @Builder
     @Getter
     public static class Output implements io.kestra.core.models.tasks.Output {
-        @Schema(
-            title = "Tables JSON",
-            description = "JSON response containing the list of tables"
-        )
-        private final String tablesJson;
+        @Schema(title = "Table")
+        private final Table table;
     }
 }
 ```
 
-### Update Dependencies
-
-Add OkHttp to your `build.gradle`:
-
-```gradle
-dependencies {
-    // Existing dependencies...
-    
-    // HTTP Client for Superhuman Docs API
-    implementation 'com.squareup.okhttp3:okhttp:4.12.0'
-    
-    // JSON Processing
-    implementation 'com.google.code.gson:gson:2.10.1'
-}
-```
+`apiToken` and `docId` come from `SuperhumanDocsTask`. OkHttp and Jackson are already on the compile classpath, inside `SuperhumanDocsConnection`. Do not add them again, and do not call OkHttp from the task.
 
 ## Step 7: Create a Test
 
-Create: `src/test/java/io/kestra/plugin/superhuman/docs/ListTablesTest.java`
+Create `src/test/java/io/kestra/plugin/superhuman/docs/GetTableTest.java`. Do not edit `ListTablesTest`. The shipped test is the pattern: WireMock stands in for the API, and `baseUrl` points the task at the stub.
 
 ```java
+// ABOUTME: Tests GetTable through run() against a WireMock stand-in for the API.
+// ABOUTME: Covers fetching one table by id.
 package io.kestra.plugin.superhuman.docs;
 
-import io.kestra.core.models.property.Property;
-import io.kestra.core.runners.RunContext;
-import io.kestra.core.runners.RunContextFactory;
+import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
 import io.kestra.core.junit.annotations.KestraTest;
+import io.kestra.core.models.property.Property;
+import io.kestra.core.runners.RunContextFactory;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
+import java.util.Map;
+
+import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
+import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.notNullValue;
+import static org.hamcrest.Matchers.is;
 
 @KestraTest
-class ListTablesTest {
-    
+class GetTableTest {
+    @RegisterExtension
+    static WireMockExtension wireMock = WireMockExtension.newInstance()
+        .options(wireMockConfig().dynamicPort())
+        .build();
+
     @Inject
     private RunContextFactory runContextFactory;
-    
+
     @Test
-    void run() throws Exception {
-        // Skip if no API token provided (for CI/CD)
-        String apiToken = System.getenv("SUPERHUMAN_DOCS_API_TOKEN");
-        String docId = System.getenv("SUPERHUMAN_DOCS_DOC_ID");
-        
-        if (apiToken == null || docId == null) {
-            System.out.println("Skipping test - SUPERHUMAN_DOCS_API_TOKEN or SUPERHUMAN_DOCS_DOC_ID not set");
-            return;
-        }
-        
-        RunContext runContext = runContextFactory.of();
-        
-        ListTables task = ListTables.builder()
-            .apiToken(Property.ofValue(apiToken))
-            .docId(Property.ofValue(docId))
+    void fetchesOneTable() throws Exception {
+        wireMock.stubFor(get(urlEqualTo("/apis/v1/docs/doc1/tables/grid-1"))
+            .willReturn(okJson("""
+                {
+                  "id": "grid-1",
+                  "type": "table",
+                  "tableType": "table",
+                  "name": "Tasks"
+                }
+                """)));
+
+        GetTable task = GetTable.builder()
+            .id("get")
+            .type(GetTable.class.getName())
+            .apiToken(Property.ofValue("test-token"))
+            .docId(Property.ofValue("doc1"))
+            .tableId(Property.ofValue("grid-1"))
+            .baseUrl(Property.ofValue(wireMock.baseUrl() + "/apis/v1"))
             .build();
-        
-        ListTables.Output output = task.run(runContext);
-        
-        assertThat(output.getTablesJson(), notNullValue());
-        System.out.println("Tables: " + output.getTablesJson());
+
+        GetTable.Output output = task.run(runContextFactory.of(Map.of()));
+
+        assertThat(output.getTable().getId(), is("grid-1"));
     }
 }
 ```
@@ -269,14 +253,10 @@ class ListTablesTest {
 ## Step 8: Build and Test
 
 ```bash
-# Build the project
-./gradlew build
-
-# Run tests
-export SUPERHUMAN_DOCS_API_TOKEN="your-api-token"
-export SUPERHUMAN_DOCS_DOC_ID="your-doc-id"
 ./gradlew test
 ```
+
+`GetTableTest` stubs the API with WireMock, so it does not need a token. `ListTablesLiveTest` calls the real API and runs only when both `SUPERHUMAN_DOCS_API_TOKEN` and `SUPERHUMAN_DOCS_DOC_ID` are set.
 
 ## Step 9: Test Locally with Kestra
 
@@ -286,16 +266,48 @@ export SUPERHUMAN_DOCS_DOC_ID="your-doc-id"
 ./gradlew shadowJar
 ```
 
-### Run Kestra with your plugin
+### Run Kestra with the plugin mounted
+
+`docker-compose.yml` mounts `build/libs` onto `/app/plugins`. The `Dockerfile` does not copy the jar. From the repo root:
 
 ```bash
-docker build -t kestra-superhuman-docs .
-docker run --rm -p 8080:8080 kestra-superhuman-docs server local
+docker compose up
 ```
 
-### Create a test flow
+Rerun `./gradlew shadowJar` and restart Compose after you change the plugin.
 
-Open http://localhost:8080 and create a new flow:
+### Provide the API token
+
+Open-source Kestra has no secret store in the UI. It reads environment variables named `SECRET_<KEY>` at startup and base64-decodes the values. `secret('SUPERHUMAN_DOCS_API_TOKEN')` reads `SECRET_SUPERHUMAN_DOCS_API_TOKEN`.
+
+Create a gitignored `.env` with the raw token:
+
+```
+SUPERHUMAN_DOCS_API_TOKEN=your-api-token
+```
+
+Encode it. `openssl base64 -A` keeps the value on one line, which Compose requires:
+
+```bash
+while IFS='=' read -r key value; do
+    echo "SECRET_$key=$(echo -n "$value" | openssl base64 -A)";
+done < .env > .env_encoded
+```
+
+Create a gitignored `docker-compose.override.yml`. Compose merges that file on its own. Without it, the committed Compose file still starts:
+
+```yaml
+services:
+  app:
+    env_file:
+      - .env_encoded
+```
+
+Restart Compose after you add or change the secret. If a value is not valid base64, Kestra logs `Could not decode secret` at startup and skips it.
+
+### Smoke-test the shipped task
+
+Open http://localhost:8080 and create a flow. This exercises `ListTables`, which is already in the jar. `GetTable` is covered by `GetTableTest` until that class is part of the plugin.
 
 ```yaml
 id: test-superhuman-docs-plugin
@@ -310,13 +322,12 @@ tasks:
 
 ## Step 10: Follow the Implementation Roadmap
 
-Now that you have a working task, follow the [Implementation Roadmap](./IMPLEMENTATION_ROADMAP.md) to build out the rest of the plugin:
+The connection, models, exceptions, and first-page `ListTables` already exist. Still open from the foundation work: a connection-validation task, and following pages after the first `nextPageToken`. This guide is the next task, `GetTable`. After that, follow the [Implementation Roadmap](./IMPLEMENTATION_ROADMAP.md):
 
-1. **Phase 1**: Create base classes and authentication
-2. **Phase 2**: Implement all read operations (ListColumns, ListRows, etc.)
-3. **Phase 3**: Implement write operations (InsertRow, UpdateRow, etc.)
-4. **Phase 4**: Add automation support
-5. **Phase 5**: Polish and optimize
+1. **Phase 2**: The remaining read operations (`ListColumns`, `ListRows`, and the rest)
+2. **Phase 3**: Write operations (`InsertRow`, `UpdateRow`, and the rest)
+3. **Phase 4**: Automation support
+4. **Phase 5**: Polish and optimize
 
 ## Development Tips
 
@@ -332,54 +343,34 @@ logger.error("Error occurred", exception);
 
 ### Handle Errors Gracefully
 
+`SuperhumanDocsConnection` throws `SuperhumanDocsException` (and its auth, rate-limit, and not-found subclasses). The message already includes the HTTP status when the API sent one. Let it propagate, or log and rethrow:
+
 ```java
-try (Response response = client.newCall(request).execute()) {
-    if (!response.isSuccessful()) {
-        String errorBody = response.body().string();
-        throw new Exception(String.format(
-            "Superhuman Docs API error: HTTP %d - %s. Response: %s",
-            response.code(),
-            response.message(),
-            errorBody
-        ));
-    }
-    // Process success
+try {
+    Table table = connection.get("docs/" + docId + "/tables/" + renderedTableId, Table.class);
+    return Output.builder().table(table).build();
+} catch (SuperhumanDocsException e) {
+    runContext.logger().error("Superhuman Docs request failed: {}", e.getMessage());
+    throw e;
 }
 ```
 
 ### Use Property<T> for Dynamic Values
 
+Task-specific inputs are `Property` fields. `apiToken` and `docId` already live on `SuperhumanDocsTask`. Render the field you add:
+
 ```java
-@Schema(title = "API Token")
-private Property<String> apiToken;
+@Schema(title = "Table ID")
+@NotNull
+private Property<String> tableId;
 
 // In run() method:
-String token = runContext.render(apiToken).as(String.class).orElseThrow();
+String renderedTableId = runContext.render(tableId).as(String.class).orElseThrow();
 ```
 
-### Create Reusable Components
+### Extend the existing base class
 
-Consider creating base classes or utilities:
-
-```java
-public abstract class SuperhumanDocsTask extends Task {
-    protected Property<String> apiToken;
-    protected Property<String> docId;
-    
-    protected OkHttpClient createClient() {
-        return new OkHttpClient.Builder()
-            .connectTimeout(30, TimeUnit.SECONDS)
-            .readTimeout(60, TimeUnit.SECONDS)
-            .build();
-    }
-    
-    protected Request.Builder authenticatedRequest(RunContext runContext) throws Exception {
-        String token = runContext.render(apiToken).as(String.class).orElseThrow();
-        return new Request.Builder()
-            .addHeader("Authorization", "Bearer " + token);
-    }
-}
-```
+`SuperhumanDocsTask` already owns `apiToken`, `docId`, and the hidden `baseUrl`. A new task extends it and calls `getDocId(runContext)` and `createConnection(runContext)`. Do not declare those fields again, and do not build an HTTP client inside the task.
 
 ## Testing Strategy
 
