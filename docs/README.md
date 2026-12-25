@@ -25,7 +25,7 @@ Reference materials for building the plugin:
 - Prerequisites and environment setup
 - Getting your Superhuman Docs API token
 - Creating a test Superhuman Docs document
-- Building your first task (ListTables example)
+- Building the next task (GetTable), using shipped ListTables as the pattern
 - Testing strategies
 - Local development with Kestra
 - Development tips and best practices

@@ -156,7 +156,7 @@ Follow the README.md within the `.devcontainer` folder for a quick and easy way 
 **Other IDEs:**
 
 ```bash
-./gradlew shadowJar && docker build -t kestra-custom . && docker run --rm -p 8080:8080 kestra-custom server local
+./gradlew shadowJar && docker compose up
 ```
 > [!NOTE]
 > You need to relaunch this whole command every time you make a change to your plugin
