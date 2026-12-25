@@ -13,7 +13,8 @@ name: Release Plugin
 #    and commits the next -SNAPSHOT version on main.
 # 3. Builds the shadow jar from the tag and attaches it to a GitHub Release.
 #    That jar is what you drop into Kestra's plugins directory.
-# If a run fails after tagging, re-running it resumes from step 3 (tag exists, no Release yet).
+# If a run fails after tagging, re-running it checks out that tag before the tests,
+# then builds and publishes the jar (the tag exists, and no GitHub Release does yet).
 #
 # Maven Central publishing is intentionally not wired up: the project group is
 # `io.kestra.plugin`, a Maven Central namespace owned by Kestra.
@@ -91,13 +92,18 @@ jobs:
             if gh release view "v${RELEASE_VERSION}" >/dev/null 2>&1; then
               echo "::error::Release v${RELEASE_VERSION} already exists"; exit 1
             fi
-            # A previous run tagged but failed before publishing: resume from the build step.
+            # A previous run tagged but failed before publishing: test that tag, then publish it.
             echo "::notice::Tag v${RELEASE_VERSION} exists without a GitHub Release; resuming publication"
             RESUME=true
           fi
           echo "next=${NEXT_VERSION}" >> "$GITHUB_OUTPUT"
           echo "resume=${RESUME}" >> "$GITHUB_OUTPUT"
           echo "Releasing ${RELEASE_VERSION}, next ${NEXT_VERSION}, dryRun=${DRY_RUN}"
+
+      # On resume, main may have moved or gone red. Test the tag this run publishes.
+      - name: Checkout release tag
+        if: ${{ steps.versions.outputs.resume == 'true' }}
+        run: git checkout "v${RELEASE_VERSION}"
 
       - name: Test
         run: ./gradlew check
