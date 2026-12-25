@@ -43,7 +43,7 @@
 This plugin enables Kestra workflows to interact with [Superhuman Docs](https://docs.superhuman.com) documents through the Superhuman Docs API. Coda was renamed to Superhuman Docs on 2026-07-08; existing coda.io doc links redirect to docs.superhuman.com, and the API is still served at `https://coda.io/apis/v1`.
 
 > [!NOTE]
-> **Status:** `ListTables` is available; it returns the first page of a document's tables (up to 25) along with `nextPageToken`. The other operations listed below are planned. See the [Implementation Roadmap](./docs/IMPLEMENTATION_ROADMAP.md).
+> **Status:** `ListTables` is available; it returns all of a document's tables, following every page of results. The other operations listed below are planned. See the [Implementation Roadmap](./docs/IMPLEMENTATION_ROADMAP.md).
 
 ![Kestra orchestrator](https://kestra.io/video.gif)
 

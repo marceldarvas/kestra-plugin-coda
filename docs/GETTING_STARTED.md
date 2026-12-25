@@ -322,7 +322,7 @@ tasks:
 
 ## Step 10: Follow the Implementation Roadmap
 
-The connection, models, exceptions, and first-page `ListTables` already exist. Still open from the foundation work: a connection-validation task, and following pages after the first `nextPageToken`. This guide is the next task, `GetTable`. After that, follow the [Implementation Roadmap](./IMPLEMENTATION_ROADMAP.md):
+The connection, models, exceptions, and `ListTables` already exist. Still open from the foundation work: a connection-validation task. This guide is the next task, `GetTable`. After that, follow the [Implementation Roadmap](./IMPLEMENTATION_ROADMAP.md):
 
 1. **Phase 2**: The remaining read operations (`ListColumns`, `ListRows`, and the rest)
 2. **Phase 3**: Write operations (`InsertRow`, `UpdateRow`, and the rest)
