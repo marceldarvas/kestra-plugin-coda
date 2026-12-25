@@ -7,6 +7,7 @@ import io.kestra.core.models.annotations.Plugin;
 import io.kestra.core.models.tasks.RunnableTask;
 import io.kestra.core.runners.RunContext;
 import io.kestra.plugin.superhuman.docs.client.SuperhumanDocsConnection;
+import io.kestra.plugin.superhuman.docs.exceptions.SuperhumanDocsException;
 import io.kestra.plugin.superhuman.docs.models.Table;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Builder;
@@ -16,7 +17,12 @@ import lombok.NoArgsConstructor;
 import lombok.ToString;
 import lombok.experimental.SuperBuilder;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Lists tables in a Superhuman Docs document.
@@ -32,7 +38,7 @@ import java.util.List;
 @NoArgsConstructor
 @Schema(
     title = "List tables in a Superhuman Docs document",
-    description = "Retrieves the tables in the specified Superhuman Docs document"
+    description = "Retrieves all the tables in the specified Superhuman Docs document, following every page of results"
 )
 @Plugin(
     examples = {
@@ -52,28 +58,45 @@ public class ListTables extends SuperhumanDocsTask implements RunnableTask<ListT
         String docId = getDocId(runContext);
         SuperhumanDocsConnection connection = createConnection(runContext);
 
-        TablePage page = connection.get("docs/" + docId + "/tables", TablePage.class);
-        List<Table> tables = page.getItems() == null ? List.of() : page.getItems();
+        String firstPage = "docs/" + docId + "/tables";
+        String nextPage = firstPage;
+        List<Table> tables = new ArrayList<>();
+        Set<String> seenTokens = new HashSet<>();
+        while (nextPage != null) {
+            TablePage page = connection.get(nextPage, TablePage.class);
+            if (page == null || page.getItems() == null) {
+                throw new SuperhumanDocsException(
+                    "The API returned a page without a list of tables for document " + docId);
+            }
+            tables.addAll(page.getItems());
+
+            String token = page.getNextPageToken();
+            if (token == null || token.isBlank()) {
+                nextPage = null;
+            } else if (seenTokens.add(token)) {
+                // Built on our own base URL, not nextPageLink, so the API token only ever goes to that host.
+                nextPage = firstPage + "?pageToken=" + URLEncoder.encode(token, StandardCharsets.UTF_8);
+            } else {
+                throw new SuperhumanDocsException(
+                    "The API repeated a page token for document " + docId + ", so not all tables can be listed");
+            }
+        }
         runContext.logger().info("Listed {} tables in document {}", tables.size(), docId);
 
         return Output.builder()
             .count(tables.size())
             .tables(tables)
-            .nextPageToken(page.getNextPageToken())
             .build();
     }
 
     @Builder
     @Getter
     public static class Output implements io.kestra.core.models.tasks.Output {
-        @Schema(title = "Number of tables returned on this page")
+        @Schema(title = "Number of tables")
         private final Integer count;
 
         @Schema(title = "Tables")
         private final List<Table> tables;
-
-        @Schema(title = "Next page token", description = "Present when the document has more tables than this page")
-        private final String nextPageToken;
     }
 
     /**

@@ -54,7 +54,7 @@ public abstract class SuperhumanDocsTask extends Task {
 ### 1.2 Common Models & DTOs
 - [x] Response models: `Table`, `Column`, `Row`, `RowCell`, `RowReference`, `PageReference`, `PagedResponse`
 - [x] Request models: `InsertRowsRequest`, `UpdateRowRequest`
-- [ ] Follow pagination (`ListTables` returns `nextPageToken` for the first page and does not request the next page)
+- [x] Follow pagination (`ListTables` requests every page)
 - [x] Exception classes: `SuperhumanDocsException` and the auth, rate-limit, and not-found subclasses
 
 **Key Models:**
@@ -69,9 +69,9 @@ public abstract class SuperhumanDocsTask extends Task {
 ## Phase 2: Read Operations (Discovery & Retrieval)
 
 ### 2.1 Table Operations
-- [x] `ListTables` — list tables in a document (first page, plus `nextPageToken`)
+- [x] `ListTables` — list all tables in a document
   - Input: `docId` and `apiToken`, both on `SuperhumanDocsTask`
-  - Output: `count`, `tables`, `nextPageToken`
+  - Output: `count`, `tables`
   - Implementation: `src/main/java/io/kestra/plugin/superhuman/docs/ListTables.java`
 - [ ] `GetTable` — get one table
   - Input: `docId`, `tableId`
@@ -302,10 +302,10 @@ SLF4J comes from Kestra.
 - [x] Create common models
 - [x] Set up logging
 - [ ] Connection-validation task
-- [ ] Follow pagination past the first page
+- [x] Follow pagination past the first page
 
 ### Phase 2: Read Operations
-- [x] Implement ListTables (first page and `nextPageToken`)
+- [x] Implement ListTables
 - [ ] Implement GetTable
 - [ ] Implement ListColumns
 - [ ] Implement ListRows
