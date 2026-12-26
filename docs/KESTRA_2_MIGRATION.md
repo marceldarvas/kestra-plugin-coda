@@ -76,8 +76,7 @@ redirect there). The plugin follows:
 
 ## Known pre-existing issues (not changed here)
 
-- No Superhuman Docs task is implemented yet. `ListTables` and the other tasks in the docs are planned; only the
-  client, models and the `SuperhumanDocsTask` base class exist.
+- `ListTables` is the only Superhuman Docs task implemented. The other tasks in the docs are planned.
 - The Maven POM metadata in `build.gradle` still points at `https://github.com/kestra-io/${project.name}` (not
   published, see above).
 
